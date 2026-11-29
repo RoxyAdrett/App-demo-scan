@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -43,129 +44,200 @@
         /* Estilos personalizados mínimos para ajustar el visor de html5-qrcode */
         #reader {
             width: 100% !important;
+            height: 100% !important;
             border: none !important;
             border-radius: 0.75rem;
             overflow: hidden;
-            background-color: #0f172a;
+            background-color: #090d16;
         }
         #reader video {
             object-fit: cover !important;
             border-radius: 0.75rem;
             width: 100% !important;
+            height: 100% !important;
         }
         /* Ocultar elementos nativos innecesarios de la librería si aparecen */
         #reader__dashboard_section_csr span,
-        #reader__dashboard_section_swaplink {
+        #reader__dashboard_section_swaplink,
+        #reader__scan_region img {
             display: none !important;
         }
-        /* Animación sutil de línea de escaneo */
+        /* Animación de pulso de disparo del láser */
+        @keyframes triggerFlash {
+            0% { opacity: 1; transform: scaleY(2.5); box-shadow: 0 0 22px #ef4444, 0 0 8px #ffffff; }
+            100% { opacity: 0.55; transform: scaleY(1); box-shadow: 0 0 8px #ef4444; }
+        }
         @keyframes scanline {
-            0% { top: 10%; opacity: 0.3; }
-            50% { top: 85%; opacity: 0.9; }
-            100% { top: 10%; opacity: 0.3; }
+            0% { top: 28%; opacity: 0.4; }
+            50% { top: 72%; opacity: 0.95; }
+            100% { top: 28%; opacity: 0.4; }
         }
         .scanner-laser {
             position: absolute;
-            left: 10%;
-            right: 10%;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, #ef4444, transparent);
-            box-shadow: 0 0 8px #ef4444;
-            animation: scanline 2.2s infinite ease-in-out;
+            left: 8%;
+            right: 8%;
+            top: 50%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #ef4444 20%, #ffffff 50%, #ef4444 80%, transparent);
+            box-shadow: 0 0 12px #ef4444;
             pointer-events: none;
-            z-index: 10;
+            z-index: 15;
+            transition: all 0.15s ease;
+        }
+        .scanner-laser.continuous-anim {
+            animation: scanline 1.8s infinite ease-in-out;
+        }
+        .scanner-laser.trigger-pulse {
+            animation: triggerFlash 0.35s ease-out;
         }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
 
     <!-- Barra de Navegación Superior -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 sticky top-0 z-30 shadow-md">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
                     <i data-lucide="scan-barcode" class="w-6 h-6"></i>
                 </div>
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-none">ScanList Pro</h1>
-                    <p class="text-xs text-slate-500 mt-0.5 hidden sm:block">Escáner inteligente con Open Food Facts</p>
+                    <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight leading-none">ScanList Pro</h1>
+                    <p class="text-xs text-slate-400 mt-0.5 hidden sm:block">Pistola escáner móvil + Open Food Facts</p>
                 </div>
             </div>
 
             <!-- Resumen rápido en el header -->
             <div class="flex items-center gap-2 sm:gap-4">
-                <div class="bg-slate-100 px-3 py-1.5 rounded-lg flex items-center gap-2 text-sm font-medium text-slate-700">
-                    <i data-lucide="package" class="w-4 h-4 text-brand-600"></i>
-                    <span>Productos: <strong id="header-unique-count" class="text-slate-900">0</strong></span>
-                    <span class="text-slate-300">|</span>
-                    <span>Unidades: <strong id="header-total-count" class="text-brand-600">0</strong></span>
+                <div class="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-300">
+                    <i data-lucide="package" class="w-4 h-4 text-brand-400"></i>
+                    <span>Ítems: <strong id="header-unique-count" class="text-white">0</strong></span>
+                    <span class="text-slate-600">|</span>
+                    <span>Total: <strong id="header-total-count" class="text-brand-400">0</strong></span>
                 </div>
             </div>
         </div>
     </header>
 
+    <!-- Alerta de contexto inseguro (file:// o content://) -->
+    <div id="insecure-context-alert" class="hidden bg-amber-500/15 border-b border-amber-500/40 text-amber-200 px-4 py-3 text-xs sm:text-sm">
+        <div class="max-w-7xl mx-auto flex items-start gap-2.5">
+            <i data-lucide="shield-alert" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+            <div>
+                <p class="font-semibold text-amber-300">Cámara restringida por el navegador</p>
+                <p class="mt-0.5 text-amber-100/90">Estás abriendo este archivo sin HTTPS (por ejemplo, desde Descargas local). Para usar la cámara en vivo ábrelo desde GitHub Pages (<code class="bg-black/30 px-1 rounded">https://...</code>), o usa el botón <strong>"Foto / Imagen"</strong> aquí abajo.</p>
+            </div>
+        </div>
+    </div>
+
     <!-- Contenedor Principal -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             
-            <!-- COLUMNA IZQUIERDA: Escáner y Entrada Manual (5 columnas en escritorio) -->
-            <div class="lg:col-span-5 space-y-6">
+            <!-- COLUMNA IZQUIERDA: Pistola Escáner y Entrada Manual (5 columnas en escritorio) -->
+            <div class="lg:col-span-5 space-y-4">
                 
                 <!-- Tarjeta del Escáner de Cámara -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
-                            <i data-lucide="camera" class="w-5 h-5 text-brand-600"></i>
-                            Escáner por Cámara
+                <section class="bg-slate-900 rounded-2xl shadow-lg border border-slate-800 p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                            <i data-lucide="crosshair" class="w-5 h-5 text-rose-500"></i>
+                            Visor Escáner
                         </h2>
-                        <span id="scanner-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
-                            <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                            Inactivo
+                        <span id="scanner-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                            <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+                            Cámara apagada
                         </span>
                     </div>
 
-                    <!-- Contenedor de Video / Visor -->
-                    <div class="relative w-full aspect-video bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center border border-slate-800 mb-4">
-                        <div id="reader" class="w-full h-full"></div>
-                        
-                        <!-- Estado visual cuando la cámara está apagada -->
-                        <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-6 text-center bg-slate-900 z-10">
-                            <div class="w-14 h-14 rounded-full bg-slate-800 flex items-center justify-center mb-3 text-slate-300">
-                                <i data-lucide="qr-code" class="w-7 h-7"></i>
-                            </div>
-                            <p class="text-sm font-medium text-slate-200">Cámara apagada</p>
-                            <p class="text-xs text-slate-400 mt-1 max-w-xs">Presiona "Iniciar Cámara" para escanear códigos EAN-13, EAN-8, UPC o Code 128.</p>
-                        </div>
-
-                        <!-- Línea láser decorativa cuando está escaneando -->
-                        <div id="scanner-laser" class="scanner-laser hidden"></div>
+                    <!-- Selector de Modo de Escaneo: Gatillo vs Continuo -->
+                    <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 mb-3">
+                        <button type="button" id="mode-trigger-btn" class="py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition bg-brand-600 text-white shadow-sm">
+                            <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+                            Pinchar y escanear
+                        </button>
+                        <button type="button" id="mode-continuous-btn" class="py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-white">
+                            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                            Automático continuo
+                        </button>
                     </div>
 
-                    <!-- Selector de cámara (se muestra si hay >1 cámara o al cargar dispositivos) -->
-                    <div id="camera-selector-container" class="mb-4 hidden">
-                        <label for="camera-select" class="block text-xs font-medium text-slate-600 mb-1">Seleccionar cámara</label>
-                        <select id="camera-select" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                    <!-- Contenedor de Video / Visor Táctil -->
+                    <div id="viewfinder-container" class="relative w-full aspect-[4/3] sm:aspect-video bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border-2 border-slate-800 mb-3 select-none">
+                        <div id="reader" class="w-full h-full"></div>
+                        
+                        <!-- Guía visual de encuadre rectangular para código de barras -->
+                        <div id="barcode-reticle" class="hidden absolute inset-0 pointer-events-none z-10 flex flex-col items-center justify-center">
+                            <div class="w-[84%] h-[38%] border-2 border-white/70 rounded-xl relative shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]">
+                                <span class="absolute -top-0.5 -left-0.5 w-4 h-4 border-t-4 border-l-4 border-rose-500 rounded-tl-md"></span>
+                                <span class="absolute -top-0.5 -right-0.5 w-4 h-4 border-t-4 border-r-4 border-rose-500 rounded-tr-md"></span>
+                                <span class="absolute -bottom-0.5 -left-0.5 w-4 h-4 border-b-4 border-l-4 border-rose-500 rounded-bl-md"></span>
+                                <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 border-b-4 border-r-4 border-rose-500 rounded-br-md"></span>
+                            </div>
+                            <p id="reticle-hint" class="mt-2.5 text-[11px] font-medium text-white bg-slate-950/80 px-2.5 py-1 rounded-full border border-white/10">
+                                Centra el código y pincha el gatillo
+                            </p>
+                        </div>
+
+                        <!-- Línea láser -->
+                        <div id="scanner-laser" class="scanner-laser hidden"></div>
+
+                        <!-- Estado visual cuando la cámara está apagada -->
+                        <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-5 text-center bg-slate-950 z-20">
+                            <button type="button" id="placeholder-start-btn" class="w-16 h-16 rounded-2xl bg-brand-600/20 border border-brand-500/40 flex items-center justify-center mb-3 text-brand-400 hover:scale-105 transition">
+                                <i data-lucide="camera" class="w-8 h-8"></i>
+                            </button>
+                            <p class="text-sm font-semibold text-white">Cámara lista para activar</p>
+                            <p class="text-xs text-slate-400 mt-1 max-w-xs">Enciende la cámara para apuntar al código y disparar la lectura al instante.</p>
+                        </div>
+                    </div>
+
+                    <!-- BOTÓN GATILLO GIGANTE (Modo Pinchar y Escanear) -->
+                    <div id="trigger-action-wrapper" class="mb-3">
+                        <button id="btn-scan-trigger" type="button" disabled class="w-full py-4 px-5 rounded-2xl font-bold text-base tracking-wide uppercase shadow-lg transition flex items-center justify-center gap-3 bg-rose-600 hover:bg-rose-500 active:scale-[0.97] text-white disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed border border-rose-400/30 disabled:border-slate-700">
+                            <span class="w-4 h-4 rounded-full bg-white/90 shadow-inner"></span>
+                            <span id="trigger-btn-label">Pinchar para escanear</span>
+                        </button>
+                    </div>
+
+                    <!-- Selector de cámara (se muestra si hay >1 cámara) -->
+                    <div id="camera-selector-container" class="mb-3 hidden">
+                        <label for="camera-select" class="block text-xs font-medium text-slate-400 mb-1">Cambiar lente / cámara</label>
+                        <select id="camera-select" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-brand-500 focus:outline-none">
                         </select>
                     </div>
 
-                    <!-- Controles de Cámara y Sonido -->
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button id="btn-toggle-camera" type="button" class="flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-medium py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
-                            <i data-lucide="video" class="w-4 h-4"></i>
-                            <span id="btn-camera-text">Iniciar Cámara</span>
+                    <!-- Controles secundarios: Encender/Apagar, Linterna, Foto respaldo y Sonido -->
+                    <div class="grid grid-cols-12 gap-2">
+                        <button id="btn-toggle-camera" type="button" class="col-span-6 bg-brand-600 hover:bg-brand-500 active:scale-[0.99] text-white font-semibold py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-xs sm:text-sm">
+                            <i data-lucide="video" class="w-4 h-4 shrink-0"></i>
+                            <span id="btn-camera-text">Encender Cámara</span>
+                        </button>
+
+                        <!-- Botón Foto / Galería (Respaldo infalible en móviles) -->
+                        <label for="file-scan-input" title="Escanear desde foto o cámara nativa" class="col-span-3 cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1.5 text-xs">
+                            <i data-lucide="image-plus" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                            <span>Foto</span>
+                            <input type="file" id="file-scan-input" accept="image/*" capture="environment" class="hidden">
+                        </label>
+
+                        <!-- Botón Linterna / Flash -->
+                        <button id="btn-toggle-torch" type="button" disabled title="Linterna / Flash" class="col-span-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40 transition flex items-center justify-center py-2.5">
+                            <i id="torch-icon" data-lucide="flashlight" class="w-4 h-4"></i>
                         </button>
                         
-                        <button id="btn-toggle-sound" type="button" title="Activar/Desactivar sonido" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition flex items-center justify-center">
-                            <i id="sound-icon" data-lucide="volume-2" class="w-5 h-5 text-brand-600"></i>
+                        <!-- Botón Sonido -->
+                        <button id="btn-toggle-sound" type="button" title="Activar/Desactivar pitido" class="col-span-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition flex items-center justify-center py-2.5">
+                            <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4 text-brand-400"></i>
                         </button>
                     </div>
                 </section>
 
                 <!-- Tarjeta de Entrada Manual y Códigos de Prueba -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                    <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2 mb-3">
-                        <i data-lucide="keyboard" class="w-5 h-5 text-brand-600"></i>
-                        Entrada Manual
+                <section class="bg-slate-900 rounded-2xl shadow-lg border border-slate-800 p-4 sm:p-5">
+                    <h2 class="text-sm font-semibold text-white flex items-center gap-2 mb-3">
+                        <i data-lucide="keyboard" class="w-4 h-4 text-brand-400"></i>
+                        Digitar Código Manualmente
                     </h2>
                     
                     <form id="manual-form" class="flex gap-2">
@@ -175,37 +247,37 @@
                                 id="manual-barcode-input" 
                                 inputmode="numeric"
                                 placeholder="Ej: 3017624010701" 
-                                class="w-full rounded-xl border border-slate-300 pl-3.5 pr-9 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition"
+                                class="w-full rounded-xl border border-slate-700 bg-slate-950 pl-3.5 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition"
                                 required
                             >
-                            <button type="button" id="btn-clear-input" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <button type="button" id="btn-clear-input" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </button>
                         </div>
-                        <button type="submit" id="btn-manual-submit" class="bg-slate-900 hover:bg-slate-800 text-white font-medium px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-1.5 shrink-0">
+                        <button type="submit" id="btn-manual-submit" class="bg-brand-600 hover:bg-brand-500 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-1.5 shrink-0">
                             <i data-lucide="plus" class="w-4 h-4"></i>
-                            <span>Buscar</span>
+                            <span>Agregar</span>
                         </button>
                     </form>
 
                     <!-- Códigos de Prueba Rápidos -->
-                    <div class="mt-4 pt-3 border-t border-slate-100">
-                        <p class="text-xs font-medium text-slate-500 mb-2 flex items-center gap-1">
-                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
-                            Códigos de prueba rápidos (clic para probar):
+                    <div class="mt-3.5 pt-3 border-t border-slate-800">
+                        <p class="text-[11px] font-medium text-slate-400 mb-2 flex items-center gap-1">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+                            Probar con códigos reales:
                         </p>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" data-sample="3017624010701" class="sample-barcode-btn text-xs bg-slate-100 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 border border-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <button type="button" data-sample="3017624010701" class="sample-barcode-btn text-xs bg-slate-800 hover:bg-brand-600/20 hover:text-brand-300 hover:border-brand-500/40 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
                                 <span class="font-mono font-semibold">3017624010701</span>
-                                <span class="text-slate-400">• Nutella</span>
+                                <span class="text-slate-500">• Nutella</span>
                             </button>
-                            <button type="button" data-sample="5449000000996" class="sample-barcode-btn text-xs bg-slate-100 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 border border-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <button type="button" data-sample="5449000000996" class="sample-barcode-btn text-xs bg-slate-800 hover:bg-brand-600/20 hover:text-brand-300 hover:border-brand-500/40 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
                                 <span class="font-mono font-semibold">5449000000996</span>
-                                <span class="text-slate-400">• Coca-Cola</span>
+                                <span class="text-slate-500">• Coca-Cola</span>
                             </button>
-                            <button type="button" data-sample="7801620000117" class="sample-barcode-btn text-xs bg-slate-100 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 border border-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <button type="button" data-sample="7801620000117" class="sample-barcode-btn text-xs bg-slate-800 hover:bg-brand-600/20 hover:text-brand-300 hover:border-brand-500/40 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
                                 <span class="font-mono font-semibold">7801620000117</span>
-                                <span class="text-slate-400">• Prueba CL</span>
+                                <span class="text-slate-500">• Prueba CL</span>
                             </button>
                         </div>
                     </div>
@@ -214,970 +286,23 @@
 
             <!-- COLUMNA DERECHA: Lista de Productos Guardados (7 columnas en escritorio) -->
             <div class="lg:col-span-7">
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <section class="bg-slate-900 rounded-2xl shadow-lg border border-slate-800 p-4 sm:p-5">
                     
                     <!-- Cabecera de la lista y acciones globales -->
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <div>
-                            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                                <i data-lucide="clipboard-list" class="w-5 h-5 text-brand-600"></i>
-                                Productos Escaneados
+                            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                <i data-lucide="clipboard-list" class="w-5 h-5 text-brand-400"></i>
+                                Lista de Productos
                             </h2>
-                            <p class="text-xs text-slate-500">Guardados automáticamente en este navegador</p>
+                            <p class="text-xs text-slate-400">Se guarda automáticamente al escanear</p>
                         </div>
 
                         <div class="flex items-center gap-2">
-                            <button id="btn-export-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition disabled:opacity-40 disabled:pointer-events-none">
+                            <button id="btn-export-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 border border-emerald-500/30 transition disabled:opacity-40 disabled:pointer-events-none">
                                 <i data-lucide="download" class="w-4 h-4"></i>
                                 Exportar CSV
                             </button>
-                            <button id="btn-clear-all" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition disabled:opacity-40 disabled:pointer-events-none">
+                            <button id="btn-clear-all" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 border border-rose-500/30 transition disabled:opacity-40 disabled:pointer-events-none">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                Vaciar
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Barra de Búsqueda / Filtro -->
-                    <div class="relative mb-4">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input 
-                            type="text" 
-                            id="search-input" 
-                            placeholder="Filtrar por nombre, marca o código de barras..." 
-                            class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition"
-                        >
-                    </div>
-
-                    <!-- Indicador de carga al consultar API -->
-                    <div id="api-loading-banner" class="hidden mb-4 bg-brand-50 border border-brand-200 text-brand-800 px-4 py-3 rounded-xl flex items-center gap-3 text-sm">
-                        <svg class="animate-spin h-5 w-5 text-brand-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <div>
-                            <p class="font-medium">Consultando Open Food Facts...</p>
-                            <p id="api-loading-code" class="text-xs text-brand-600 font-mono"></p>
-                        </div>
-                    </div>
-
-                    <!-- Contenedor de la Lista de Ítems -->
-                    <div id="product-list" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1">
-                        <!-- Los elementos se renderizan dinámicamente aquí -->
-                    </div>
-
-                    <!-- Estado Vacío -->
-                    <div id="empty-state" class="py-12 px-4 text-center">
-                        <div class="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-3 text-slate-400">
-                            <i data-lucide="barcode" class="w-8 h-8"></i>
-                        </div>
-                        <h3 class="text-base font-semibold text-slate-800">Tu lista está vacía</h3>
-                        <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-                            Escanea un código de barras con tu cámara o ingresa uno manualmente para comenzar a construir tu inventario.
-                        </p>
-                    </div>
-
-                    <!-- Estado Sin Resultados de Búsqueda -->
-                    <div id="no-results-state" class="hidden py-10 px-4 text-center">
-                        <p class="text-sm font-medium text-slate-700">No se encontraron productos que coincidan con tu búsqueda.</p>
-                        <button id="btn-reset-search" type="button" class="mt-2 text-xs font-medium text-brand-600 hover:underline">Limpiar filtro</button>
-                    </div>
-
-                </section>
-            </div>
-        </div>
-    </main>
-
-    <!-- MODAL PERSONALIZADO (Para editar nombre, producto no encontrado, o confirmar vaciado) -->
-    <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 transform transition-all">
-            <div class="flex items-start justify-between mb-3">
-                <h3 id="modal-title" class="text-lg font-bold text-slate-900">Título del Modal</h3>
-                <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            
-            <p id="modal-description" class="text-sm text-slate-600 mb-4"></p>
-
-            <!-- Formulario de Edición / Nombre Manual (se muestra según contexto) -->
-            <div id="modal-input-group" class="space-y-3 mb-5 hidden">
-                <div>
-                    <label for="modal-product-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del producto</label>
-                    <input type="text" id="modal-product-name" placeholder="Ej: Galletas de Chocolate 150g" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                </div>
-                <div>
-                    <label for="modal-product-brand" class="block text-xs font-semibold text-slate-700 mb-1">Marca (opcional)</label>
-                    <input type="text" id="modal-product-brand" placeholder="Ej: Marca genérica" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                </div>
-            </div>
-
-            <div class="flex items-center justify-end gap-2">
-                <button type="button" id="modal-btn-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-                    Cancelar
-                </button>
-                <button type="button" id="modal-btn-confirm" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 transition">
-                    Guardar
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- CONTENEDOR DE NOTIFICACIONES TOAST -->
-    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
-
-    <!-- LÓGICA DE LA APLICACIÓN -->
-    <script>
-        /**
-         * ESTADO GLOBAL Y CONFIGURACIÓN
-         */
-        const STORAGE_KEY = 'scanlist_pro_items_v1';
-        const SOUND_PREF_KEY = 'scanlist_pro_sound_v1';
-
-        let scannedItems = []; // Array de objetos producto
-        let html5QrCode = null;
-        let isScanning = false;
-        let soundEnabled = true;
-        let lastScannedCode = null;
-        let lastScannedTime = 0;
-        const SCAN_COOLDOWN_MS = 2500; // Evita lecturas duplicadas accidentales en menos de 2.5 segundos
-
-        // Referencias al DOM
-        const productListEl = document.getElementById('product-list');
-        const emptyStateEl = document.getElementById('empty-state');
-        const noResultsStateEl = document.getElementById('no-results-state');
-        const searchInputEl = document.getElementById('search-input');
-        const headerUniqueCountEl = document.getElementById('header-unique-count');
-        const headerTotalCountEl = document.getElementById('header-total-count');
-        const btnExportCsv = document.getElementById('btn-export-csv');
-        const btnClearAll = document.getElementById('btn-clear-all');
-        const apiLoadingBanner = document.getElementById('api-loading-banner');
-        const apiLoadingCode = document.getElementById('api-loading-code');
-
-        // Referencias Cámara
-        const btnToggleCamera = document.getElementById('btn-toggle-camera');
-        const btnCameraText = document.getElementById('btn-camera-text');
-        const cameraPlaceholder = document.getElementById('camera-placeholder');
-        const scannerLaser = document.getElementById('scanner-laser');
-        const scannerStatusBadge = document.getElementById('scanner-status-badge');
-        const cameraSelectorContainer = document.getElementById('camera-selector-container');
-        const cameraSelect = document.getElementById('camera-select');
-        const btnToggleSound = document.getElementById('btn-toggle-sound');
-        const soundIcon = document.getElementById('sound-icon');
-
-        // Referencias Entrada Manual
-        const manualForm = document.getElementById('manual-form');
-        const manualInput = document.getElementById('manual-barcode-input');
-        const btnClearInput = document.getElementById('btn-clear-input');
-
-        // Referencias Modal
-        const customModal = document.getElementById('custom-modal');
-        const modalTitle = document.getElementById('modal-title');
-        const modalDescription = document.getElementById('modal-description');
-        const modalInputGroup = document.getElementById('modal-input-group');
-        const modalProductName = document.getElementById('modal-product-name');
-        const modalProductBrand = document.getElementById('modal-product-brand');
-        const modalBtnCancel = document.getElementById('modal-btn-cancel');
-        const modalBtnConfirm = document.getElementById('modal-btn-confirm');
-        const modalCloseX = document.getElementById('modal-close-x');
-
-        let currentModalConfirmCallback = null;
-
-        /**
-         * INICIALIZACIÓN
-         */
-        document.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            loadFromStorage();
-            loadSoundPreference();
-            renderList();
-            initCameraDevices();
-            setupEventListeners();
-        });
-
-        /**
-         * PERSISTENCIA EN LOCALSTORAGE
-         */
-        function loadFromStorage() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    scannedItems = JSON.parse(raw);
-                }
-            } catch (error) {
-                console.error('Error al cargar datos de localStorage:', error);
-                scannedItems = [];
-            }
-        }
-
-        function saveToStorage() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(scannedItems));
-            } catch (error) {
-                console.error('Error al guardar en localStorage:', error);
-                showToast('Error al guardar en el almacenamiento local', 'error');
-            }
-        }
-
-        function loadSoundPreference() {
-            const saved = localStorage.getItem(SOUND_PREF_KEY);
-            if (saved !== null) {
-                soundEnabled = saved === 'true';
-            }
-            updateSoundIcon();
-        }
-
-        /**
-         * FEEDBACK SONORO (Web Audio API sin dependencias externas) Y VIBRACIÓN
-         */
-        function triggerScanFeedback() {
-            // Vibración en dispositivos móviles compatibles
-            if ('vibrate' in navigator) {
-                navigator.vibrate([100, 50, 100]);
-            }
-
-            // Sonido "Beep" de escáner usando Web Audio API
-            if (!soundEnabled) return;
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                const ctx = new AudioCtx();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(1046.50, ctx.currentTime); // Nota C6 aguda típica de escáner
-                osc.frequency.exponentialRampToValueAtTime(1318.51, ctx.currentTime + 0.08);
-
-                gain.gain.setValueAtTime(0.15, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
-
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-
-                osc.start();
-                osc.stop(ctx.currentTime + 0.15);
-            } catch (e) {
-                console.warn('No se pudo reproducir el sonido:', e);
-            }
-        }
-
-        function updateSoundIcon() {
-            if (soundEnabled) {
-                soundIcon.setAttribute('data-lucide', 'volume-2');
-                soundIcon.classList.remove('text-slate-400');
-                soundIcon.classList.add('text-brand-600');
-            } else {
-                soundIcon.setAttribute('data-lucide', 'volume-x');
-                soundIcon.classList.remove('text-brand-600');
-                soundIcon.classList.add('text-slate-400');
-            }
-            lucide.createIcons();
-        }
-
-        /**
-         * GESTIÓN DE CÁMARA Y ESCÁNER (html5-qrcode)
-         */
-        async function initCameraDevices() {
-            try {
-                const devices = await Html5Qrcode.getCameras();
-                if (devices && devices.length > 0) {
-                    cameraSelect.innerHTML = '';
-                    devices.forEach((device, idx) => {
-                        const option = document.createElement('option');
-                        option.value = device.id;
-                        option.text = device.label || `Cámara ${idx + 1}`;
-                        cameraSelect.appendChild(option);
-                    });
-
-                    // Seleccionar por defecto la cámara trasera si existe
-                    const backCamera = devices.find(d => 
-                        d.label.toLowerCase().includes('back') || 
-                        d.label.toLowerCase().includes('trasera') || 
-                        d.label.toLowerCase().includes('environment')
-                    );
-                    if (backCamera) {
-                        cameraSelect.value = backCamera.id;
-                    }
-
-                    if (devices.length > 1) {
-                        cameraSelectorContainer.classList.remove('hidden');
-                    }
-                }
-            } catch (err) {
-                console.info('Permisos de cámara aún no concedidos o sin cámaras:', err);
-            }
-        }
-
-        async function startScanner() {
-            if (isScanning) return;
-
-            try {
-                if (!html5QrCode) {
-                    html5QrCode = new Html5Qrcode("reader", {
-                        formatsToSupport: [
-                            Html5QrcodeSupportedFormats.EAN_13,
-                            Html5QrcodeSupportedFormats.EAN_8,
-                            Html5QrcodeSupportedFormats.UPC_A,
-                            Html5QrcodeSupportedFormats.UPC_E,
-                            Html5QrcodeSupportedFormats.CODE_128,
-                            Html5QrcodeSupportedFormats.CODE_39,
-                            Html5QrcodeSupportedFormats.ITF
-                        ],
-                        verbose: false
-                    });
-                }
-
-                // Determinar configuración de cámara
-                const selectedCameraId = cameraSelect.value;
-                const cameraConfig = selectedCameraId 
-                    ? { deviceId: { exact: selectedCameraId } } 
-                    : { facingMode: "environment" };
-
-                const config = {
-                    fps: 12,
-                    qrbox: (viewfinderWidth, viewfinderHeight) => {
-                        const width = Math.min(viewfinderWidth * 0.8, 320);
-                        const height = Math.min(viewfinderHeight * 0.55, 160);
-                        return { width: Math.max(width, 200), height: Math.max(height, 100) };
-                    },
-                    aspectRatio: 1.777778
-                };
-
-                await html5QrCode.start(
-                    cameraConfig,
-                    config,
-                    onScanSuccess,
-                    () => {} // Ignorar errores de frame vacío
-                );
-
-                isScanning = true;
-                updateCameraUI(true);
-                
-                // Refrescar lista de cámaras ahora que tenemos permisos concedidos
-                if (cameraSelect.options.length <= 1) {
-                    initCameraDevices();
-                }
-
-            } catch (err) {
-                console.error('Error al iniciar cámara:', err);
-                showToast('No se pudo acceder a la cámara. Verifica los permisos del navegador.', 'error');
-                updateCameraUI(false);
-            }
-        }
-
-        async function stopScanner() {
-            if (!isScanning || !html5QrCode) return;
-
-            try {
-                await html5QrCode.stop();
-                isScanning = false;
-                updateCameraUI(false);
-            } catch (err) {
-                console.error('Error al detener cámara:', err);
-            }
-        }
-
-        function updateCameraUI(active) {
-            if (active) {
-                cameraPlaceholder.classList.add('hidden');
-                scannerLaser.classList.remove('hidden');
-                btnCameraText.textContent = 'Detener Cámara';
-                btnToggleCamera.classList.remove('bg-brand-600', 'hover:bg-brand-700');
-                btnToggleCamera.classList.add('bg-rose-600', 'hover:bg-rose-700');
-                scannerStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Escaneando`;
-                scannerStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
-            } else {
-                cameraPlaceholder.classList.remove('hidden');
-                scannerLaser.classList.add('hidden');
-                btnCameraText.textContent = 'Iniciar Cámara';
-                btnToggleCamera.classList.remove('bg-rose-600', 'hover:bg-rose-700');
-                btnToggleCamera.classList.add('bg-brand-600', 'hover:bg-brand-700');
-                scannerStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Inactivo`;
-                scannerStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600';
-            }
-        }
-
-        function onScanSuccess(decodedText) {
-            const cleanCode = decodedText.trim();
-            const now = Date.now();
-
-            // Cooldown para evitar que lea 10 veces seguidas en medio segundo
-            if (cleanCode === lastScannedCode && (now - lastScannedTime) < SCAN_COOLDOWN_MS) {
-                return;
-            }
-
-            lastScannedCode = cleanCode;
-            lastScannedTime = now;
-
-            triggerScanFeedback();
-            processBarcode(cleanCode);
-        }
-
-        /**
-         * PROCESAMIENTO DE CÓDIGO DE BARRAS Y CONSULTA A OPEN FOOD FACTS API
-         */
-        async function processBarcode(barcode) {
-            const cleanCode = barcode.replace(/\s+/g, '');
-            if (!cleanCode) return;
-
-            // 1. Verificar si ya existe en la lista
-            const existingIndex = scannedItems.findIndex(item => item.barcode === cleanCode);
-            if (existingIndex !== -1) {
-                scannedItems[existingIndex].quantity += 1;
-                scannedItems[existingIndex].updatedAt = new Date().toISOString();
-                
-                // Mover al principio de la lista para visibilidad
-                const [updatedItem] = scannedItems.splice(existingIndex, 1);
-                scannedItems.unshift(updatedItem);
-
-                saveToStorage();
-                renderList();
-                showToast(`+1 unidad: ${updatedItem.name} (Total: ${updatedItem.quantity})`, 'success');
-                return;
-            }
-
-            // 2. Si es nuevo, consultar Open Food Facts API
-            showApiLoading(cleanCode, true);
-
-            try {
-                const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=product_name,product_name_es,brands,image_front_small_url,quantity`;
-                const response = await fetch(url);
-                
-                if (!response.ok) {
-                    throw new Error(`HTTP error: ${response.status}`);
-                }
-
-                const data = await response.json();
-
-                if (data.status === 1 && data.product) {
-                    const p = data.product;
-                    const name = (p.product_name_es || p.product_name || '').trim();
-                    const brand = (p.brands || '').split(',')[0].trim();
-                    const netWeight = (p.quantity || '').trim();
-                    const fullName = name 
-                        ? (netWeight && !name.includes(netWeight) ? `${name} (${netWeight})` : name)
-                        : '';
-
-                    if (fullName) {
-                        addNewProduct({
-                            barcode: cleanCode,
-                            name: fullName,
-                            brand: brand || 'Sin marca registrada',
-                            image: p.image_front_small_url || null,
-                            quantity: 1,
-                            isUnknown: false
-                        });
-                        showToast(`Agregado: ${fullName}`, 'success');
-                    } else {
-                        // Existe el registro en la base de datos pero no tiene nombre cargado
-                        promptUnknownProduct(cleanCode, brand, p.image_front_small_url || null);
-                    }
-                } else {
-                    // Producto no encontrado en Open Food Facts
-                    promptUnknownProduct(cleanCode, '', null);
-                }
-
-            } catch (error) {
-                console.error('Error consultando Open Food Facts:', error);
-                showToast('Sin conexión o error en API. Guardando localmente...', 'warning');
-                promptUnknownProduct(cleanCode, '', null);
-            } finally {
-                showApiLoading(cleanCode, false);
-            }
-        }
-
-        function showApiLoading(code, isLoading) {
-            if (isLoading) {
-                apiLoadingCode.textContent = `Código: ${code}`;
-                apiLoadingBanner.classList.remove('hidden');
-            } else {
-                apiLoadingBanner.classList.add('hidden');
-            }
-        }
-
-        /**
-         * MANEJO DE PRODUCTO DESCONOCIDO (Modal para asignar nombre o guardar por defecto)
-         */
-        function promptUnknownProduct(barcode, defaultBrand = '', imageUrl = null) {
-            openModal({
-                title: 'Producto no encontrado en la base de datos',
-                description: `El código "${barcode}" no aparece en Open Food Facts. Puedes asignarle un nombre ahora o guardarlo como "Producto desconocido" para editarlo más tarde.`,
-                showInputs: true,
-                nameValue: '',
-                brandValue: defaultBrand,
-                confirmText: 'Guardar producto',
-                cancelText: 'Guardar como desconocido',
-                onConfirm: (customName, customBrand) => {
-                    const finalName = customName.trim() || 'Producto desconocido';
-                    const finalBrand = customBrand.trim() || 'Sin marca';
-                    addNewProduct({
-                        barcode,
-                        name: finalName,
-                        brand: finalBrand,
-                        image: imageUrl,
-                        quantity: 1,
-                        isUnknown: !customName.trim()
-                    });
-                    showToast(`Guardado: ${finalName}`, 'info');
-                },
-                onCancel: () => {
-                    addNewProduct({
-                        barcode,
-                        name: 'Producto desconocido',
-                        brand: defaultBrand || 'Sin marca',
-                        image: imageUrl,
-                        quantity: 1,
-                        isUnknown: true
-                    });
-                    showToast('Guardado como "Producto desconocido"', 'info');
-                }
-            });
-        }
-
-        function addNewProduct({ barcode, name, brand, image, quantity, isUnknown }) {
-            const now = new Date().toISOString();
-            const newItem = {
-                id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-                barcode,
-                name,
-                brand,
-                image,
-                quantity: quantity || 1,
-                isUnknown: Boolean(isUnknown),
-                createdAt: now,
-                updatedAt: now
-            };
-
-            scannedItems.unshift(newItem);
-            saveToStorage();
-            renderList();
-        }
-
-        /**
-         * RENDERIZADO Y GESTIÓN DE LA LISTA
-         */
-        function renderList() {
-            const query = searchInputEl.value.toLowerCase().trim();
-            
-            // Actualizar contadores globales
-            const uniqueCount = scannedItems.length;
-            const totalUnits = scannedItems.reduce((acc, item) => acc + item.quantity, 0);
-            headerUniqueCountEl.textContent = uniqueCount;
-            headerTotalCountEl.textContent = totalUnits;
-
-            // Habilitar / deshabilitar botones de exportar y vaciar
-            btnExportCsv.disabled = uniqueCount === 0;
-            btnClearAll.disabled = uniqueCount === 0;
-
-            if (uniqueCount === 0) {
-                productListEl.innerHTML = '';
-                emptyStateEl.classList.remove('hidden');
-                noResultsStateEl.classList.add('hidden');
-                return;
-            }
-
-            emptyStateEl.classList.add('hidden');
-
-            // Filtrar ítems
-            const filtered = scannedItems.filter(item => 
-                item.name.toLowerCase().includes(query) ||
-                item.brand.toLowerCase().includes(query) ||
-                item.barcode.toLowerCase().includes(query)
-            );
-
-            if (filtered.length === 0) {
-                productListEl.innerHTML = '';
-                noResultsStateEl.classList.remove('hidden');
-                return;
-            }
-
-            noResultsStateEl.classList.add('hidden');
-
-            // Construir HTML de cada tarjeta de producto
-            productListEl.innerHTML = filtered.map(item => {
-                const formattedDate = formatDateTime(item.updatedAt || item.createdAt);
-                const fallbackImg = `https://placehold.co/120x120/f1f5f9/64748b?text=${encodeURIComponent(item.name.substring(0, 2).toUpperCase())}`;
-                const imgSrc = item.image || fallbackImg;
-
-                return `
-                <article class="group bg-white hover:bg-slate-50/80 border border-slate-200 rounded-xl p-3.5 transition shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5" data-id="${item.id}">
-                    
-                    <!-- Izquierda: Imagen + Detalles -->
-                    <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-                        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                            <img 
-                                src="${escapeHtml(imgSrc)}" 
-                                alt="${escapeHtml(item.name)}" 
-                                onerror="this.onerror=null;this.src='${fallbackImg}';"
-                                class="w-full h-full object-contain p-1"
-                            >
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5">
-                                <h3 class="text-sm font-semibold text-slate-900 truncate ${item.isUnknown ? 'italic text-amber-700' : ''}" title="${escapeHtml(item.name)}">
-                                    ${escapeHtml(item.name)}
-                                </h3>
-                                <button type="button" onclick="editItem('${item.id}')" title="Editar nombre o marca" class="text-slate-400 hover:text-brand-600 p-1 rounded-md transition shrink-0">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                </button>
-                            </div>
-                            
-                            <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(item.brand)}</p>
-                            
-                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-slate-400">
-                                <span class="inline-flex items-center gap-1 font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200/70">
-                                    <i data-lucide="barcode" class="w-3 h-3"></i>
-                                    ${escapeHtml(item.barcode)}
-                                </span>
-                                <span class="inline-flex items-center gap-1">
-                                    <i data-lucide="clock" class="w-3 h-3"></i>
-                                    ${formattedDate}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Derecha: Controles de Cantidad y Eliminar -->
-                    <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
-                        
-                        <!-- Control +/- -->
-                        <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
-                            <button type="button" onclick="updateQuantity('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white text-slate-700 hover:bg-slate-200 shadow-2xs transition active:scale-95">
-                                <i data-lucide="minus" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <span class="w-9 text-center text-sm font-bold text-slate-900 select-none">${item.quantity}</span>
-                            <button type="button" onclick="updateQuantity('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white text-slate-700 hover:bg-slate-200 shadow-2xs transition active:scale-95">
-                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                            </button>
-                        </div>
-
-                        <!-- Botón Eliminar -->
-                        <button type="button" onclick="deleteItem('${item.id}')" title="Eliminar producto" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </article>
-                `;
-            }).join('');
-
-            lucide.createIcons();
-        }
-
-        /**
-         * ACCIONES SOBRE ÍTEMS (Cantidad, Editar, Eliminar)
-         */
-        window.updateQuantity = function(id, delta) {
-            const index = scannedItems.findIndex(item => item.id === id);
-            if (index === -1) return;
-
-            const newQty = scannedItems[index].quantity + delta;
-            if (newQty <= 0) {
-                deleteItem(id);
-                return;
-            }
-
-            scannedItems[index].quantity = newQty;
-            scannedItems[index].updatedAt = new Date().toISOString();
-            saveToStorage();
-            renderList();
-        };
-
-        window.deleteItem = function(id) {
-            const index = scannedItems.findIndex(item => item.id === id);
-            if (index === -1) return;
-
-            const removed = scannedItems.splice(index, 1)[0];
-            saveToStorage();
-            renderList();
-            showToast(`Eliminado: ${removed.name}`, 'info');
-        };
-
-        window.editItem = function(id) {
-            const item = scannedItems.find(i => i.id === id);
-            if (!item) return;
-
-            openModal({
-                title: 'Editar Producto',
-                description: `Código de barras: ${item.barcode}`,
-                showInputs: true,
-                nameValue: item.isUnknown ? '' : item.name,
-                brandValue: item.brand === 'Sin marca' || item.brand === 'Sin marca registrada' ? '' : item.brand,
-                confirmText: 'Guardar cambios',
-                cancelText: 'Cancelar',
-                onConfirm: (newName, newBrand) => {
-                    if (newName.trim()) {
-                        item.name = newName.trim();
-                        item.isUnknown = false;
-                    }
-                    item.brand = newBrand.trim() || 'Sin marca';
-                    item.updatedAt = new Date().toISOString();
-                    saveToStorage();
-                    renderList();
-                    showToast('Producto actualizado', 'success');
-                }
-            });
-        };
-
-        /**
-         * EXPORTAR A CSV
-         */
-        function exportToCSV() {
-            if (scannedItems.length === 0) return;
-
-            const headers = ['Código de Barras', 'Nombre del Producto', 'Marca', 'Cantidad', 'Fecha Última Actualización'];
-            const rows = scannedItems.map(item => [
-                `"${item.barcode}"`,
-                `"${item.name.replace(/"/g, '""')}"`,
-                `"${item.brand.replace(/"/g, '""')}"`,
-                item.quantity,
-                `"${formatDateTime(item.updatedAt || item.createdAt)}"`
-            ]);
-
-            // Agregar BOM UTF-8 (\uFEFF) para que Excel abra bien tildes y eñes
-            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-
-            const link = document.createElement('a');
-            const dateStr = new Date().toISOString().slice(0, 10);
-            link.setAttribute('href', url);
-            link.setAttribute('download', `inventario_escaneado_${dateStr}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-
-            showToast('Archivo CSV descargado correctamente', 'success');
-        }
-
-        /**
-         * MODAL GENÉRICO (Reemplaza alert/confirm nativos)
-         */
-        let currentModalCancelCallback = null;
-
-        function openModal({ title, description, showInputs = false, nameValue = '', brandValue = '', confirmText = 'Aceptar', cancelText = 'Cancelar', isDanger = false, onConfirm, onCancel }) {
-            modalTitle.textContent = title;
-            modalDescription.textContent = description;
-            modalBtnConfirm.textContent = confirmText;
-            modalBtnCancel.textContent = cancelText;
-
-            if (isDanger) {
-                modalBtnConfirm.className = 'px-4 py-2 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition';
-            } else {
-                modalBtnConfirm.className = 'px-4 py-2 rounded-xl text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 transition';
-            }
-
-            if (showInputs) {
-                modalInputGroup.classList.remove('hidden');
-                modalProductName.value = nameValue;
-                modalProductBrand.value = brandValue;
-            } else {
-                modalInputGroup.classList.add('hidden');
-            }
-
-            currentModalConfirmCallback = onConfirm || null;
-            currentModalCancelCallback = onCancel || null;
-
-            customModal.classList.remove('hidden');
-            customModal.classList.add('flex');
-
-            if (showInputs) {
-                setTimeout(() => modalProductName.focus(), 50);
-            }
-        }
-
-        function closeModal(triggerCancel = false) {
-            customModal.classList.add('hidden');
-            customModal.classList.remove('flex');
-            if (triggerCancel && currentModalCancelCallback) {
-                currentModalCancelCallback();
-            }
-            currentModalConfirmCallback = null;
-            currentModalCancelCallback = null;
-        }
-
-        /**
-         * NOTIFICACIONES TOAST
-         */
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-
-            const styles = {
-                success: 'bg-slate-900 text-white border-emerald-500/40',
-                error: 'bg-rose-600 text-white border-rose-400',
-                warning: 'bg-amber-600 text-white border-amber-400',
-                info: 'bg-slate-800 text-white border-slate-700'
-            };
-
-            const icons = {
-                success: 'check-circle-2',
-                error: 'alert-circle',
-                warning: 'alert-triangle',
-                info: 'info'
-            };
-
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
-            toast.innerHTML = `
-                <i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i>
-                <span class="flex-1 leading-snug">${escapeHtml(message)}</span>
-            `;
-
-            container.appendChild(toast);
-            lucide.createIcons();
-
-            // Animar entrada
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
-
-            // Auto-eliminar tras 3.2 segundos
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 3200);
-        }
-
-        /**
-         * UTILIDADES
-         */
-        function formatDateTime(isoString) {
-            if (!isoString) return '';
-            const date = new Date(isoString);
-            return date.toLocaleString('es-ES', {
-                day: '2-digit',
-                month: '2-digit',
-                year: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
-        }
-
-        function escapeHtml(str) {
-            if (!str) return '';
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
-        }
-
-        /**
-         * CONFIGURACIÓN DE EVENTOS
-         */
-        function setupEventListeners() {
-            // Botón Iniciar / Detener Cámara
-            btnToggleCamera.addEventListener('click', () => {
-                if (isScanning) {
-                    stopScanner();
-                } else {
-                    startScanner();
-                }
-            });
-
-            // Cambio de cámara en selector
-            cameraSelect.addEventListener('change', async () => {
-                if (isScanning) {
-                    await stopScanner();
-                    await startScanner();
-                }
-            });
-
-            // Botón Silenciar / Activar Sonido
-            btnToggleSound.addEventListener('click', () => {
-                soundEnabled = !soundEnabled;
-                localStorage.setItem(SOUND_PREF_KEY, String(soundEnabled));
-                updateSoundIcon();
-                showToast(soundEnabled ? 'Sonido de escaneo activado' : 'Sonido silenciado', 'info');
-            });
-
-            // Formulario Entrada Manual
-            manualForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                const val = manualInput.value.trim();
-                if (!val) return;
-                triggerScanFeedback();
-                processBarcode(val);
-                manualInput.value = '';
-                btnClearInput.classList.add('hidden');
-            });
-
-            // Mostrar/Ocultar X en input manual
-            manualInput.addEventListener('input', () => {
-                if (manualInput.value.length > 0) {
-                    btnClearInput.classList.remove('hidden');
-                } else {
-                    btnClearInput.classList.add('hidden');
-                }
-            });
-
-            btnClearInput.addEventListener('click', () => {
-                manualInput.value = '';
-                btnClearInput.classList.add('hidden');
-                manualInput.focus();
-            });
-
-            // Botones de códigos de prueba rápidos
-            document.querySelectorAll('.sample-barcode-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const code = btn.getAttribute('data-sample');
-                    manualInput.value = code;
-                    btnClearInput.classList.remove('hidden');
-                    triggerScanFeedback();
-                    processBarcode(code);
-                });
-            });
-
-            // Filtro de búsqueda en tiempo real
-            searchInputEl.addEventListener('input', renderList);
-
-            document.getElementById('btn-reset-search').addEventListener('click', () => {
-                searchInputEl.value = '';
-                renderList();
-            });
-
-            // Exportar CSV
-            btnExportCsv.addEventListener('click', exportToCSV);
-
-            // Vaciar Lista con Confirmación Modal
-            btnClearAll.addEventListener('click', () => {
-                if (scannedItems.length === 0) return;
-                openModal({
-                    title: '¿Vaciar toda la lista?',
-                    description: `Se eliminarán permanentemente ${scannedItems.length} producto(s) guardados en este dispositivo. Esta acción no se puede deshacer.`,
-                    showInputs: false,
-                    confirmText: 'Sí, vaciar lista',
-                    cancelText: 'Cancelar',
-                    isDanger: true,
-                    onConfirm: () => {
-                        scannedItems = [];
-                        saveToStorage();
-                        renderList();
-                        showToast('La lista ha sido vaciada', 'info');
-                    }
-                });
-            });
-
-            // Eventos del Modal
-            modalBtnConfirm.addEventListener('click', () => {
-                if (currentModalConfirmCallback) {
-                    currentModalConfirmCallback(modalProductName.value, modalProductBrand.value);
-                }
-                closeModal(false);
-            });
-
-            modalBtnCancel.addEventListener('click', () => closeModal(true));
-            modalCloseX.addEventListener('click', () => closeModal(true));
-
-            // Permitir enviar modal con Enter en los inputs
-            [modalProductName, modalProductBrand].forEach(input => {
-                input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        modalBtnConfirm.click();
-                    }
-                });
-            });
-        }
-    </script>
-</body>
-</html>
+     
